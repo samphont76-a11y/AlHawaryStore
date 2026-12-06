@@ -21,11 +21,18 @@ button.danger{background:#fee2e2;color:#991b1b}
 .table-wrap{overflow:auto}
 table{border-collapse:collapse;width:100%;min-width:1560px;table-layout:fixed;background:white}
 th,td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:7px;text-align:center;white-space:nowrap;width:120px;min-width:120px;}
-th:nth-child(3),td:nth-child(3){width:75px;min-width:75px;}
 th:nth-child(1),td:nth-child(1){width:45px;min-width:45px;max-width:45px;}
 th{background:#eff4ff;color:#1e3a8a;font-size:13px;position:sticky;top:0}
 td input,td select{width:100%;min-width:0;padding:8px;border:1px solid #e2e8f0}
 td input[type=number]{min-width:85px}
+td input[type=date]{
+  direction:ltr;
+  text-align:right;
+  padding:8px 6px;
+  width:100%;
+  min-width:0;
+  font-size:13px;
+}
 td .small{min-width:95px}
 .status{font-weight:bold;color:#166534}
 .empty{text-align:center;color:#64748b;padding:25px}
@@ -44,7 +51,7 @@ th:first-child, td:first-child {
 </style>
 </head>
 <body>
-<header><h1>الهوارى ستور</h1><p>إدارة الأجهزة والمشتريات والمبيعات</p></header>
+<header><h1>الهوارى ستور</h1><p>ادارة الاجهزة</p></header>
 <main>
 <section class="panel">
  <div class="toolbar">
