@@ -19,15 +19,15 @@ button{background:var(--blue);color:white;border:0;cursor:pointer;font-weight:bo
 button.secondary{background:#e8eefc;color:#1e3a8a}
 button.danger{background:#fee2e2;color:#991b1b}
 .table-wrap{overflow:auto}
-table{border-collapse:collapse;width:100%;min-width:1560px;table-layout:fixed;background:white}
+table{border-collapse:collapse;width:100%;min-width:1680px;table-layout:fixed;background:white}
 th,td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:7px;text-align:center;white-space:nowrap;width:120px;min-width:120px;}
 th:nth-child(1),td:nth-child(1){width:45px;min-width:45px;max-width:45px;}
 th{background:#eff4ff;color:#1e3a8a;font-size:13px;position:sticky;top:0}
 td input,td select{width:100%;min-width:0;padding:8px;border:1px solid #e2e8f0}
 td input[type=number]{min-width:85px}
-td input[type=date]{
+td input.date-field{
   direction:ltr;
-  text-align:right;
+  text-align:center;
   padding:8px 6px;
   width:100%;
   min-width:0;
@@ -66,7 +66,7 @@ th:first-child, td:first-child {
 <section class="panel">
 <div class="table-wrap">
 <table>
-<thead><tr><th>رقم</th><th>الجهاز</th><th>السيريال</th><th>المساحة</th><th>رام</th><th>شراء</th><th>تاريخ</th><th>بيع</th><th>تاريخ</th><th>ملاحظات</th><th>حالة</th><th>الربح</th><th>حذف</th></tr></thead>
+<thead><tr><th>رقم</th><th>الجهاز</th><th>السيريال</th><th>المساحة</th><th>رام/بطارية</th><th>شراء</th><th>تاريخ</th><th>بيع</th><th>تاريخ</th><th>ملاحظات</th><th>مسئول</th><th>حالة</th><th>الربح</th><th>حذف</th></tr></thead>
 <tbody id="rows"></tbody>
 </table>
 <div id="empty" class="empty">لا توجد أجهزة حتى الآن. اضغط «إضافة جهاز» للبدء.</div>
@@ -77,41 +77,44 @@ th:first-child, td:first-child {
 const KEY='alhawary_store_items_v1';
 let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
 const $=id=>document.getElementById(id);
-const today=()=>new Date().toLocaleDateString('en-CA');
+const today=()=>new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
+function dateValue(v){if(!v)return '';let m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return `${m[3]}/${m[2]}/${m[1]}`;m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[1]}/${m[2]}/${m[3]}`:String(v)}
+function dateKey(v){const m=String(v||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return Number(m[3]+m[2]+m[1]);const old=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return old?Number(old[1]+old[2]+old[3]):0}
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 function field(value,placeholder,type='text',cls=''){return `<input class="${cls}" type="${type}" value="${esc(value??'')}" placeholder="${placeholder}" data-field>`}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function isSoldDateKey(x){return dateKey(x.status==='مباع'?x.sellDate:x.buyDate)}
 function render(){
  const q=$('search').value.trim().toLowerCase();
  const shown=items.map((x,i)=>({...x,_i:i})).filter(x=>!q||[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q)));
- shown.sort((a,b)=>(a.status==='مباع')-(b.status==='مباع') || (Number(b.buy)||0)-(Number(a.buy)||0) || a._i-b._i);
+ shown.sort((a,b)=>(a.status==='مباع')-(b.status==='مباع') || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
  let soldDividerAdded=false;
  let availableNumber=0, soldNumber=0;
  $('rows').innerHTML=shown.map(x=>{
   const isSold=x.status==='مباع';
   const displayNumber=isSold?++soldNumber:++availableNumber;
   let divider='';
-  if(isSold&&!soldDividerAdded){divider='<tr class="section-divider"><td colspan="13">الأجهزة المباعة</td></tr>';soldDividerAdded=true;}
+  if(isSold&&!soldDividerAdded){divider='<tr class="section-divider"><td colspan="14">الأجهزة المباعة</td></tr>';soldDividerAdded=true;}
   return divider+`<tr data-index="${x._i}">
- <td>${displayNumber}</td><td>${field(x.device,'اسم الجهاز')}</td><td>${field(x.serial,'السيريال')}</td><td>${field(x.storage,'مثال 128','text')}</td><td>${field(x.ram,'رقم','number')}</td>
- <td>${field(x.buy,'شراء','number')}</td><td>${field(x.buyDate,'تاريخ','date','small')}</td><td>${field(x.sell,'بيع','number')}</td><td>${field(x.sellDate,'تاريخ','date','small')}</td>
- <td>${field(x.notes,'ملاحظات')}</td>
+ <td>${displayNumber}</td><td>${field(x.device,'')}</td><td>${field(x.serial,'')}</td><td>${field(x.storage,'','text')}</td><td>${field(x.ram,'','number')}</td>
+ <td>${field(x.buy,'شراء','number')}</td><td>${field(dateValue(x.buyDate),'يوم/شهر/سنة','text','small date-field')}</td><td>${field(x.sell,'','number')}</td><td>${field(dateValue(x.sellDate),'يوم/شهر/سنة','text','small date-field')}</td>
+ <td>${field(x.notes,'ملاحظات')}</td><td>${field(x.responsible,'')}</td>
  <td><select data-status><option ${x.status!=='مباع'?'selected':''}>متاح</option><option ${x.status==='مباع'?'selected':''}>مباع</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
  <td><button class="danger delete">حذف</button></td></tr>`;
  }).join('');
  $('empty').style.display=shown.length?'none':'block';
 }
-$('add').onclick=()=>{items.push({device:'',serial:'',storage:'',ram:'',buy:'',buyDate:'',sell:'',sellDate:'',notes:'',status:'متاح'});save();render();const rows=$('rows');rows.lastElementChild?.scrollIntoView({block:'nearest'});};
+$('add').onclick=()=>{items.push({device:'',serial:'',storage:'',ram:'',buy:'',buyDate:'',sell:'',sellDate:'',notes:'',responsible:'',status:'متاح'});save();render();const rows=$('rows');rows.lastElementChild?.scrollIntoView({block:'nearest'});};
 $('search').oninput=render;
 $('rows').addEventListener('change',e=>{
  const tr=e.target.closest('tr');if(!tr)return;const i=Number(tr.dataset.index),x=items[i];
- if(e.target.matches('[data-status]')){x.status=e.target.value;if(x.status==='مباع'&&!x.sellDate)x.sellDate=today();if(x.status==='متاح')x.sellDate='';if(x.status==='مباع'){const moved=items.splice(i,1)[0];items.push(moved)}}
- else if(e.target.matches('[data-field]')){const cells=[...tr.querySelectorAll('[data-field]')];const names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes'];const idx=cells.indexOf(e.target);x[names[idx]]=e.target.value;if(names[idx]==='buy'&&x.buy&&!x.buyDate)x.buyDate=today();if(names[idx]==='sell'&&x.sell&&!x.sellDate)x.sellDate=today();if(names[idx]==='sell'&&x.sell)x.status='مباع';}
+ if(e.target.matches('[data-status]')){x.status=e.target.value;if(x.status==='مباع'){x.sellDate=today();const moved=items.splice(i,1)[0];items.push(moved)}else{x.sellDate=''}}
+ else if(e.target.matches('[data-field]')){const cells=[...tr.querySelectorAll('[data-field]')];const names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes','responsible'];const idx=cells.indexOf(e.target);x[names[idx]]=e.target.value;if(names[idx]==='buy'&&x.buy&&!x.buyDate)x.buyDate=today();if(names[idx]==='buyDate'||names[idx]==='sellDate')x[names[idx]]=dateValue(x[names[idx]]);}
  save();render();
 });
 $('rows').addEventListener('input',e=>{
  const tr=e.target.closest('tr');if(!tr||!e.target.matches('[data-field]'))return;
- const i=Number(tr.dataset.index),cells=[...tr.querySelectorAll('[data-field]')],names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes'];
+ const i=Number(tr.dataset.index),cells=[...tr.querySelectorAll('[data-field]')],names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes','responsible'];
  items[i][names[cells.indexOf(e.target)]]=e.target.value;
  if(e.target.matches('input[type=number]')){const buy=Number(items[i].buy)||0,sell=Number(items[i].sell)||0;tr.querySelector('.profit').textContent=sell-buy}
  save();
