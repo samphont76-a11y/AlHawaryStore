@@ -1,0 +1,13 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "الهوارى ستور",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "الهوارى ستور",
+  "start_url": "/",
+  "theme_color": "#172554",
+  "id": "alhawary-store",
+  "description": "تطبيق الهوارى ستور لإدارة الأجهزة والمخزون والمبيعات"
+}
