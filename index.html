@@ -25,6 +25,7 @@ button:disabled{opacity:.6;cursor:wait}
 table{border-collapse:collapse;width:100%;min-width:1680px;table-layout:fixed;background:white}
 th,td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:7px;text-align:center;white-space:nowrap;width:120px;min-width:120px;}
 th:nth-child(1),td:nth-child(1){width:45px;min-width:45px;max-width:45px;}
+th:nth-child(2),td:nth-child(2){width:187.5px;min-width:187.5px;}
 th{background:#eff4ff;color:#1e3a8a;font-size:13px;position:sticky;top:0}
 td input,td select{width:100%;min-width:0;padding:8px;border:1px solid #e2e8f0}
 td input[type=number]{min-width:85px}
@@ -55,6 +56,7 @@ body.capture-mode td input.date-field{height:44px!important;min-height:44px!impo
   <label class="secondary" style="padding:10px;border-radius:9px;cursor:pointer">استيراد نسخة <input id="import" type="file" accept="application/json" hidden></label>
  </div>
 
+ <p class="note" id="searchStatus" aria-live="polite"></p>
  <p class="note" id="imageStatus" aria-live="polite"></p>
 </section>
 <section class="panel">
@@ -86,23 +88,43 @@ function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 function field(value,placeholder,type='text',cls=''){return `<input class="${cls}" type="${type}" value="${esc(value??'')}" placeholder="${placeholder}" data-field>`}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isSoldDateKey(x){return dateKey(x.status==='مباع'?x.sellDate:x.buyDate)}
+function statusGroup(status){return status==='مباع'?'مباع':(status==='للسوق'||status==='للمحل الجديد')?'للمحل الجديد':status==='صيانة'?'صيانة':'متاح'}
 function render(){
  const q=$('search').value.trim().toLowerCase();
- const shown=items.map((x,i)=>({...x,_i:i})).filter(x=>!q||[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q)));
- shown.sort((a,b)=>(a.status==='مباع')-(b.status==='مباع') || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
- let soldDividerAdded=false,availableNumber=0,soldNumber=0;
+ const all=items.map((x,i)=>({...x,_i:i}));
+ const found=q?all.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):[];
+ const shown=all.filter(x=>!q||[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q)));
+ const order={متاح:0,'للمحل الجديد':1,صيانة:2,مباع:3};
+ shown.sort((a,b)=>(order[statusGroup(a.status)]-order[statusGroup(b.status)]) || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
+ let lastGroup='',groupNumber=0;
  $('rows').innerHTML=shown.map(x=>{
-  const isSold=x.status==='مباع',displayNumber=isSold?++soldNumber:++availableNumber;
+  const group=statusGroup(x.status);
   let divider='';
-  if(isSold&&!soldDividerAdded){divider='<tr class="section-divider"><td colspan="14">الأجهزة المباعة</td></tr>';soldDividerAdded=true;}
+  if(group!==lastGroup){
+   groupNumber=0;
+   if(group==='مباع')divider='<tr class="section-divider"><td colspan="14">الأجهزة المباعة</td></tr>';
+   if(group==='صيانة')divider='<tr class="section-divider"><td colspan="14">أجهزة الصيانة</td></tr>';
+   if(group==='للمحل الجديد')divider='<tr class="section-divider"><td colspan="14">مباع للمحل الجديد</td></tr>';
+   lastGroup=group;
+  }
+  const displayNumber=++groupNumber;
   return divider+`<tr data-index="${x._i}">
  <td>${displayNumber}</td><td>${field(x.device,'')}</td><td>${field(x.serial,'')}</td><td>${field(x.storage,'','text')}</td><td>${field(x.ram,'','number')}</td>
  <td>${field(x.buy,'شراء','number')}</td><td>${field(dateValue(x.buyDate),'يوم/شهر/سنة','text','small date-field')}</td><td>${field(x.sell,'','number')}</td><td>${field(dateValue(x.sellDate),'يوم/شهر/سنة','text','small date-field')}</td>
  <td>${field(x.notes,'ملاحظات')}</td><td>${field(x.responsible,'')}</td>
- <td><select data-status><option ${x.status!=='مباع'?'selected':''}>متاح</option><option ${x.status==='مباع'?'selected':''}>مباع</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
+ <td><select data-status><option ${group==='متاح'?'selected':''}>متاح</option><option ${group==='مباع'?'selected':''}>مباع</option><option value="للمحل الجديد" ${group==='للمحل الجديد'?'selected':''}>للمحل الجديد</option><option value="صيانة" ${group==='صيانة'?'selected':''}>صيانة</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
  <td><button class="danger delete">حذف</button></td></tr>`;
  }).join('');
  $('empty').style.display=shown.length?'none':'block';
+ const info=$('searchStatus');
+ if(!q)info.textContent='';
+ else if(!found.length)info.textContent='لم يتم العثور على الجهاز.';
+ else info.textContent=found.map(x=>{
+  const group=statusGroup(x.status),sameGroup=shown.filter(y=>statusGroup(y.status)===group);
+  const row=sameGroup.findIndex(y=>y._i===x._i)+1;
+  const groupName=group==='متاح'?'الأجهزة المتاحة':group==='مباع'?'الأجهزة المباعة':group==='صيانة'?'أجهزة الصيانة':'مباع للمحل الجديد';
+  return `الجهاز ${x.device||x.serial||''} موجود في مجموعة «${groupName}» — الصف رقم ${row} — الحالة: ${group}`;
+ }).join(' | ');
 }
 $('add').onclick=()=>{items.push({device:'',serial:'',storage:'',ram:'',buy:'',buyDate:'',sell:'',sellDate:'',notes:'',responsible:'',status:'متاح'});save();render();$('rows').lastElementChild?.scrollIntoView({block:'nearest'});};
 $('search').oninput=render;
@@ -113,7 +135,7 @@ $('rows').addEventListener('focusin',e=>{
 });
 $('rows').addEventListener('change',e=>{
  const tr=e.target.closest('tr');if(!tr||!tr.dataset.index)return;const i=Number(tr.dataset.index),x=items[i];
- if(e.target.matches('[data-status]')){x.status=e.target.value;if(x.status==='مباع'){x.sellDate=today();const moved=items.splice(i,1)[0];items.push(moved)}else{x.sellDate=''}}
+ if(e.target.matches('[data-status]')){const oldStatus=x.status;x.status=e.target.value;if(x.status==='مباع'){x.sellDate=today()}else if(oldStatus==='مباع'){x.sellDate=''}if(x.status!==oldStatus){const moved=items.splice(i,1)[0];items.push(moved)}}
  else if(e.target.matches('[data-field]')){
   const cells=[...tr.querySelectorAll('[data-field]')],names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes','responsible'],idx=cells.indexOf(e.target),fieldName=names[idx];
   x[fieldName]=e.target.value;
@@ -124,7 +146,7 @@ $('rows').addEventListener('change',e=>{
    const duplicateIndex=items.findIndex((item,j)=>j!==i&&normalizeDuplicateValue(item.device)===normalizeDuplicateValue(x.device)&&normalizeDuplicateValue(item.serial)===normalizeDuplicateValue(x.serial));
    const duplicateRow=document.querySelector(`#rows tr[data-index="${duplicateIndex}"]`);
    const rowNumber=duplicateRow?.cells[0]?.textContent?.trim()||String(duplicateIndex+1);
-   const duplicateStatus=items[duplicateIndex]?.status==='مباع'?'مباع':'متاح';
+   const duplicateStatus=items[duplicateIndex]?.status||'متاح';
    x[fieldName]=previous;e.target.value=previous;
    alert(`تم منع تكرار الجهاز. الجهاز موجود بالفعل في الصف رقم ${rowNumber} وحالته: ${duplicateStatus}.`);
   }
