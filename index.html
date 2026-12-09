@@ -29,7 +29,13 @@ th:nth-child(2),td:nth-child(2){width:187.5px;min-width:187.5px;}
 th{background:#eff4ff;color:#1e3a8a;font-size:13px;position:sticky;top:0}
 td input,td select{width:100%;min-width:0;padding:8px;border:1px solid #e2e8f0}
 td input[type=number]{min-width:85px}
-td input.date-field{direction:ltr;text-align:center;padding:8px 6px;width:100%;min-width:0;font-size:13px}
+td .date-wrap{position:relative;width:100%;min-width:0}
+td input.date-field{direction:ltr;text-align:center;padding:8px 30px 8px 4px;width:100%;min-width:0;font-size:12px;min-height:38px;box-sizing:border-box}
+td input.date-picker-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
+td input.date-picker-overlay::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer}
+td input.date-picker-overlay::-webkit-datetime-edit{color:transparent}
+td input.date-picker-overlay::-webkit-clear-button{display:none}
+
 td .small{min-width:95px}
 .status{font-weight:bold;color:#166534}
 .empty{text-align:center;color:#64748b;padding:25px}
@@ -40,7 +46,7 @@ th:first-child, td:first-child{width:42px!important;min-width:42px!important;max
 /* تحسين وضوح وارتفاع الحقول أثناء التقاط الصورة فقط */
 body.capture-mode td{padding-top:10px!important;padding-bottom:10px!important;vertical-align:middle!important}
 body.capture-mode td input,body.capture-mode td select{height:44px!important;min-height:44px!important;line-height:24px!important;padding:9px 7px!important;box-sizing:border-box!important;vertical-align:middle!important;overflow:visible!important}
-body.capture-mode td input.date-field{height:44px!important;min-height:44px!important;line-height:24px!important;padding:9px 6px!important;font-size:14px!important}
+body.capture-mode td input.date-field{height:44px!important;min-height:44px!important;line-height:24px!important;padding:7px 4px!important;font-size:13px!important}
 </style>
 </head>
 <body>
@@ -76,6 +82,7 @@ let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){item
 const $=id=>document.getElementById(id);
 const today=()=>new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
 function dateValue(v){if(!v)return '';let m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return `${m[3]}/${m[2]}/${m[1]}`;m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[1]}/${m[2]}/${m[3]}`:String(v)}
+function dateInputValue(v){if(!v)return '';const m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return `${m[3]}-${m[2]}-${m[1]}`;const iso=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return iso?String(v):''}
 function dateKey(v){const m=String(v||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return Number(m[3]+m[2]+m[1]);const old=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return old?Number(old[1]+old[2]+old[3]):0}
 function normalizeDuplicateValue(v){return String(v??'').trim().toLocaleLowerCase('ar');}
 function hasDuplicateDeviceSerial(index){
@@ -86,6 +93,11 @@ function hasDuplicateDeviceSerial(index){
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 function field(value,placeholder,type='text',cls=''){return `<input class="${cls}" type="${type}" value="${esc(value??'')}" placeholder="${placeholder}" data-field>`}
+function dateField(value){
+ const iso=dateInputValue(value);
+ const shown=dateValue(value);
+ return `<div class="date-wrap"><input class="date-field" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${esc(shown)}" data-field aria-label="التاريخ"><input class="date-picker-overlay" type="date" lang="en-GB" value="${esc(iso)}" data-picker aria-label="اختيار التاريخ"></div>`;
+}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isSoldDateKey(x){return dateKey(x.status==='مباع'?x.sellDate:x.buyDate)}
 function statusGroup(status){return status==='مباع'?'مباع':(status==='للسوق'||status==='للمحل الجديد')?'للمحل الجديد':status==='صيانة'?'صيانة':'متاح'}
@@ -110,7 +122,7 @@ function render(){
   const displayNumber=++groupNumber;
   return divider+`<tr data-index="${x._i}">
  <td>${displayNumber}</td><td>${field(x.device,'')}</td><td>${field(x.serial,'')}</td><td>${field(x.storage,'','text')}</td><td>${field(x.ram,'','number')}</td>
- <td>${field(x.buy,'شراء','number')}</td><td>${field(dateValue(x.buyDate),'يوم/شهر/سنة','text','small date-field')}</td><td>${field(x.sell,'','number')}</td><td>${field(dateValue(x.sellDate),'يوم/شهر/سنة','text','small date-field')}</td>
+ <td>${field(x.buy,'شراء','number')}</td><td>${dateField(x.buyDate)}</td><td>${field(x.sell,'','number')}</td><td>${dateField(x.sellDate)}</td>
  <td>${field(x.notes,'ملاحظات')}</td><td>${field(x.responsible,'')}</td>
  <td><select data-status><option ${group==='متاح'?'selected':''}>متاح</option><option ${group==='مباع'?'selected':''}>مباع</option><option value="للمحل الجديد" ${group==='للمحل الجديد'?'selected':''}>للمحل الجديد</option><option value="صيانة" ${group==='صيانة'?'selected':''}>صيانة</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
  <td><button class="danger delete">حذف</button></td></tr>`;
@@ -134,8 +146,19 @@ $('rows').addEventListener('focusin',e=>{
  e.target.dataset.previousValue=String(items[i][names[cells.indexOf(e.target)]]??'');
 });
 $('rows').addEventListener('change',e=>{
+ if(e.target.matches('[data-picker]')){
+  const wrap=e.target.closest('.date-wrap');
+  const textInput=wrap?.querySelector('[data-field]');
+  if(textInput){
+   const m=String(e.target.value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+   textInput.value=m?`${m[3]}/${m[2]}/${m[1]}`:'';
+   textInput.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  return;
+ }
+
  const tr=e.target.closest('tr');if(!tr||!tr.dataset.index)return;const i=Number(tr.dataset.index),x=items[i];
- if(e.target.matches('[data-status]')){const oldStatus=x.status;x.status=e.target.value;if(x.status==='مباع'){x.sellDate=today()}else if(oldStatus==='مباع'){x.sellDate=''}if(x.status!==oldStatus){const moved=items.splice(i,1)[0];items.push(moved)}}
+ if(e.target.matches('[data-status]')){const oldStatus=x.status;x.status=e.target.value;if(x.status!==oldStatus){x.sellDate=today();const moved=items.splice(i,1)[0];items.push(moved)}}
  else if(e.target.matches('[data-field]')){
   const cells=[...tr.querySelectorAll('[data-field]')],names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes','responsible'],idx=cells.indexOf(e.target),fieldName=names[idx];
   x[fieldName]=e.target.value;
