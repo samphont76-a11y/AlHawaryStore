@@ -47,10 +47,10 @@ td .small{min-width:95px}
 .inventory-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
 .inventory-count{font-weight:bold;color:#1e3a8a}
 .inventory-list{max-height:65vh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:#f8fafc;padding:8px}
-.inventory-item{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:#fff;color:#172033;border:1px solid #dbe3ef;border-radius:10px;padding:12px;margin:0 0 8px;min-height:58px}
+.inventory-item{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;color:#172033;border:1px solid #dbe3ef;border-radius:10px;padding:14px;margin:0 0 9px;min-height:68px;font-size:16px}
 .inventory-item:last-child{margin-bottom:0}
-.inventory-item .inv-name{font-weight:bold;min-width:90px;flex:1}
-.inventory-item .inv-meta{font-size:12px;color:#475569;display:flex;gap:8px;flex-wrap:wrap}
+.inventory-item .inv-name{font-size:17px;font-weight:bold;min-width:100px;flex:1}
+.inventory-item .inv-meta{font-size:14px;color:#475569;display:flex;gap:10px;flex-wrap:wrap}
 .inventory-item.found{background:#dc2626;border-color:#b91c1c;color:#fff}
 .inventory-item.found .inv-meta{color:#fff}
 .inventory-empty{padding:20px;text-align:center;color:#64748b}
@@ -138,6 +138,8 @@ function renderInventory(){
     <span>السيريال: ${esc(x.serial||'—')}</span>
     <span>المساحة: ${esc(x.storage||'—')}</span>
     <span>الرام: ${esc(x.ram||'—')}</span>
+    <span>شراء: ${esc(x.buy||'—')}</span>
+    <span>المسئول: ${esc(x.responsible||'—')}</span>
    </span>
   </button>`).join(''):'<div class="inventory-empty">لا توجد أجهزة متاحة للجرد.</div>';
 }
@@ -145,9 +147,10 @@ function render(){
  const q=$('search').value.trim().toLowerCase();
  const all=items.map((x,i)=>({...x,_i:i}));
  const found=q?all.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):[];
- const shown=all.filter(x=>!q||[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q)));
  const order={متاح:0,'للمحل الجديد':1,صيانة:2,مباع:3};
- shown.sort((a,b)=>(order[statusGroup(a.status)]-order[statusGroup(b.status)]) || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
+ // الترتيب الأساسي الكامل قبل تطبيق البحث، وهو نفس ترتيب الجدول عند إفراغ خانة البحث.
+ const baseOrder=[...all].sort((a,b)=>(order[statusGroup(a.status)]-order[statusGroup(b.status)]) || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
+ const shown=q?baseOrder.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):baseOrder;
  let lastGroup='',groupNumber=0;
  $('rows').innerHTML=shown.map(x=>{
   const group=statusGroup(x.status);
@@ -172,10 +175,12 @@ function render(){
  if(!q)info.textContent='';
  else if(!found.length)info.textContent='لم يتم العثور على الجهاز.';
  else info.textContent=found.map(x=>{
-  const group=statusGroup(x.status),sameGroup=shown.filter(y=>statusGroup(y.status)===group);
+  const group=statusGroup(x.status);
+  const sameGroup=baseOrder.filter(y=>statusGroup(y.status)===group);
   const row=sameGroup.findIndex(y=>y._i===x._i)+1;
+  const overall=baseOrder.findIndex(y=>y._i===x._i)+1;
   const groupName=group==='متاح'?'الأجهزة المتاحة':group==='مباع'?'الأجهزة المباعة':group==='صيانة'?'أجهزة الصيانة':'مباع للمحل الجديد';
-  return `الجهاز ${x.device||x.serial||''} موجود في مجموعة «${groupName}» — الصف رقم ${row} — الحالة: ${group}`;
+  return `الجهاز ${x.device||x.serial||''} مكانه الأصلي: مجموعة «${groupName}» — الصف رقم ${row} داخل المجموعة (الترتيب العام رقم ${overall}) — الحالة: ${group}`;
  }).join(' | ');
  renderInventory();
 }
