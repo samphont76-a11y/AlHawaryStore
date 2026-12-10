@@ -41,6 +41,20 @@ td .small{min-width:95px}
 .empty{text-align:center;color:#64748b;padding:25px}
 .section-divider td{padding:12px 10px;background:#f1f5f9;color:#1e3a8a;font-weight:bold;text-align:right;border-top:3px solid #94a3b8;border-bottom:1px solid #cbd5e1}
 .note{font-size:12px;color:#64748b;margin-top:10px}
+
+.inventory-panel{display:none}
+.inventory-panel.active{display:block}
+.inventory-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.inventory-count{font-weight:bold;color:#1e3a8a}
+.inventory-list{max-height:65vh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:#f8fafc;padding:8px}
+.inventory-item{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:#fff;color:#172033;border:1px solid #dbe3ef;border-radius:10px;padding:12px;margin:0 0 8px;min-height:58px}
+.inventory-item:last-child{margin-bottom:0}
+.inventory-item .inv-name{font-weight:bold;min-width:90px;flex:1}
+.inventory-item .inv-meta{font-size:12px;color:#475569;display:flex;gap:8px;flex-wrap:wrap}
+.inventory-item.found{background:#dc2626;border-color:#b91c1c;color:#fff}
+.inventory-item.found .inv-meta{color:#fff}
+.inventory-empty{padding:20px;text-align:center;color:#64748b}
+
 @media(max-width:600px){header h1{font-size:21px}.panel{padding:10px}}
 th:first-child, td:first-child{width:42px!important;min-width:42px!important;max-width:42px!important;padding-left:2px!important;padding-right:2px!important;box-sizing:border-box}
 /* تحسين وضوح وارتفاع الحقول أثناء التقاط الصورة فقط */
@@ -56,6 +70,7 @@ body.capture-mode td input.date-field{height:44px!important;min-height:44px!impo
  <div class="toolbar">
   <input id="search" placeholder="ابحث بالجهاز أو السيريال..." aria-label="بحث">
   <button id="add">＋ إضافة جهاز</button>
+  <button id="inventoryToggle" class="secondary">وضع الجرد</button>
   <button id="saveImage" class="secondary">حفظ صورة</button>
   <span id="lastImageDate" class="capture-date" aria-live="polite"></span>
   <button id="export" class="secondary">تصدير نسخة احتياطية</button>
@@ -64,6 +79,17 @@ body.capture-mode td input.date-field{height:44px!important;min-height:44px!impo
 
  <p class="note" id="searchStatus" aria-live="polite"></p>
  <p class="note" id="imageStatus" aria-live="polite"></p>
+</section>
+<section class="panel inventory-panel" id="inventoryPanel">
+ <div class="inventory-head">
+  <strong>وضع الجرد — الأجهزة المتاحة</strong>
+  <span class="inventory-count" id="inventoryCount">تم العثور على 0 من 0</span>
+  <button id="inventoryReset" class="danger" type="button">إعادة تعيين علامات الجرد</button>
+ </div>
+ <div class="inventory-list" id="inventoryList">
+  <div class="inventory-empty">لا توجد أجهزة متاحة للجرد.</div>
+ </div>
+ <p class="note">اضغط على الجهاز عند العثور عليه فعليًا؛ سيتحول إلى اللون الأحمر. اضغط عليه مرة أخرى لإلغاء العلامة.</p>
 </section>
 <section class="panel">
 <div class="table-wrap" id="tableWrap">
@@ -101,6 +127,20 @@ function dateField(value){
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isSoldDateKey(x){return dateKey(x.status==='مباع'?x.sellDate:x.buyDate)}
 function statusGroup(status){return status==='مباع'?'مباع':(status==='للسوق'||status==='للمحل الجديد')?'للمحل الجديد':status==='صيانة'?'صيانة':'متاح'}
+function renderInventory(){
+ const available=items.map((x,i)=>({...x,_i:i})).filter(x=>statusGroup(x.status)==='متاح');
+ const found=available.filter(x=>x.inventoryFound).length;
+ $('inventoryCount').textContent=`تم العثور على ${found} من ${available.length}`;
+ $('inventoryList').innerHTML=available.length?available.map(x=>`
+  <button type="button" class="inventory-item ${x.inventoryFound?'found':''}" data-inventory-index="${x._i}" aria-pressed="${x.inventoryFound?'true':'false'}">
+   <span class="inv-name">${esc(x.device||'بدون اسم')}</span>
+   <span class="inv-meta">
+    <span>السيريال: ${esc(x.serial||'—')}</span>
+    <span>المساحة: ${esc(x.storage||'—')}</span>
+    <span>الرام: ${esc(x.ram||'—')}</span>
+   </span>
+  </button>`).join(''):'<div class="inventory-empty">لا توجد أجهزة متاحة للجرد.</div>';
+}
 function render(){
  const q=$('search').value.trim().toLowerCase();
  const all=items.map((x,i)=>({...x,_i:i}));
@@ -137,8 +177,30 @@ function render(){
   const groupName=group==='متاح'?'الأجهزة المتاحة':group==='مباع'?'الأجهزة المباعة':group==='صيانة'?'أجهزة الصيانة':'مباع للمحل الجديد';
   return `الجهاز ${x.device||x.serial||''} موجود في مجموعة «${groupName}» — الصف رقم ${row} — الحالة: ${group}`;
  }).join(' | ');
+ renderInventory();
 }
 $('add').onclick=()=>{items.push({device:'',serial:'',storage:'',ram:'',buy:'',buyDate:'',sell:'',sellDate:'',notes:'',responsible:'',status:'متاح'});save();render();$('rows').lastElementChild?.scrollIntoView({block:'nearest'});};
+$('inventoryToggle').onclick=()=>{
+ const panel=$('inventoryPanel');
+ const open=panel.classList.toggle('active');
+ $('inventoryToggle').textContent=open?'إغلاق وضع الجرد':'وضع الجرد';
+ if(open){renderInventory();panel.scrollIntoView({behavior:'smooth',block:'start'});}
+};
+$('inventoryList').addEventListener('click',e=>{
+ const button=e.target.closest('[data-inventory-index]');
+ if(!button)return;
+ const i=Number(button.dataset.inventoryIndex);
+ if(!items[i]||statusGroup(items[i].status)!=='متاح')return;
+ items[i].inventoryFound=!items[i].inventoryFound;
+ save();
+ renderInventory();
+});
+$('inventoryReset').onclick=()=>{
+ if(!confirm('هل تريد إلغاء جميع علامات الأجهزة التي تم العثور عليها؟'))return;
+ items.forEach(x=>{x.inventoryFound=false;});
+ save();
+ renderInventory();
+};
 $('search').oninput=render;
 $('rows').addEventListener('focusin',e=>{
  const tr=e.target.closest('tr');if(!tr||!tr.dataset.index||!e.target.matches('[data-field]'))return;
