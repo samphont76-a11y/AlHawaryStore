@@ -25,21 +25,42 @@ button:disabled{opacity:.6;cursor:wait}
 table{border-collapse:collapse;width:100%;min-width:1680px;table-layout:fixed;background:white}
 th,td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:7px;text-align:center;white-space:nowrap;width:120px;min-width:120px;}
 th:nth-child(1),td:nth-child(1){width:45px;min-width:45px;max-width:45px;}
+th:nth-child(2),td:nth-child(2){width:187.5px;min-width:187.5px;}
 th{background:#eff4ff;color:#1e3a8a;font-size:13px;position:sticky;top:0}
 td input,td select{width:100%;min-width:0;padding:8px;border:1px solid #e2e8f0}
 td input[type=number]{min-width:85px}
-td input.date-field{direction:ltr;text-align:center;padding:8px 6px;width:100%;min-width:0;font-size:13px}
+td .date-wrap{position:relative;width:100%;min-width:0}
+td input.date-field{direction:ltr;text-align:center;padding:8px 30px 8px 4px;width:100%;min-width:0;font-size:12px;min-height:38px;box-sizing:border-box}
+td input.date-picker-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
+td input.date-picker-overlay::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer}
+td input.date-picker-overlay::-webkit-datetime-edit{color:transparent}
+td input.date-picker-overlay::-webkit-clear-button{display:none}
+
 td .small{min-width:95px}
 .status{font-weight:bold;color:#166534}
 .empty{text-align:center;color:#64748b;padding:25px}
 .section-divider td{padding:12px 10px;background:#f1f5f9;color:#1e3a8a;font-weight:bold;text-align:right;border-top:3px solid #94a3b8;border-bottom:1px solid #cbd5e1}
 .note{font-size:12px;color:#64748b;margin-top:10px}
+
+.inventory-panel{display:none}
+.inventory-panel.active{display:block}
+.inventory-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.inventory-count{font-weight:bold;color:#1e3a8a}
+.inventory-list{max-height:65vh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:#f8fafc;padding:8px}
+.inventory-item{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;color:#172033;border:1px solid #dbe3ef;border-radius:10px;padding:14px;margin:0 0 9px;min-height:68px;font-size:16px}
+.inventory-item:last-child{margin-bottom:0}
+.inventory-item .inv-name{font-size:17px;font-weight:bold;min-width:100px;flex:1}
+.inventory-item .inv-meta{font-size:14px;color:#475569;display:flex;gap:10px;flex-wrap:wrap}
+.inventory-item.found{background:#dc2626;border-color:#b91c1c;color:#fff}
+.inventory-item.found .inv-meta{color:#fff}
+.inventory-empty{padding:20px;text-align:center;color:#64748b}
+
 @media(max-width:600px){header h1{font-size:21px}.panel{padding:10px}}
 th:first-child, td:first-child{width:42px!important;min-width:42px!important;max-width:42px!important;padding-left:2px!important;padding-right:2px!important;box-sizing:border-box}
 /* تحسين وضوح وارتفاع الحقول أثناء التقاط الصورة فقط */
 body.capture-mode td{padding-top:10px!important;padding-bottom:10px!important;vertical-align:middle!important}
 body.capture-mode td input,body.capture-mode td select{height:44px!important;min-height:44px!important;line-height:24px!important;padding:9px 7px!important;box-sizing:border-box!important;vertical-align:middle!important;overflow:visible!important}
-body.capture-mode td input.date-field{height:44px!important;min-height:44px!important;line-height:24px!important;padding:9px 6px!important;font-size:14px!important}
+body.capture-mode td input.date-field{height:44px!important;min-height:44px!important;line-height:24px!important;padding:7px 4px!important;font-size:13px!important}
 </style>
 </head>
 <body>
@@ -49,13 +70,26 @@ body.capture-mode td input.date-field{height:44px!important;min-height:44px!impo
  <div class="toolbar">
   <input id="search" placeholder="ابحث بالجهاز أو السيريال..." aria-label="بحث">
   <button id="add">＋ إضافة جهاز</button>
+  <button id="inventoryToggle" class="secondary">وضع الجرد</button>
   <button id="saveImage" class="secondary">حفظ صورة</button>
   <span id="lastImageDate" class="capture-date" aria-live="polite"></span>
   <button id="export" class="secondary">تصدير نسخة احتياطية</button>
   <label class="secondary" style="padding:10px;border-radius:9px;cursor:pointer">استيراد نسخة <input id="import" type="file" accept="application/json" hidden></label>
  </div>
 
+ <p class="note" id="searchStatus" aria-live="polite"></p>
  <p class="note" id="imageStatus" aria-live="polite"></p>
+</section>
+<section class="panel inventory-panel" id="inventoryPanel">
+ <div class="inventory-head">
+  <strong>وضع الجرد — الأجهزة المتاحة</strong>
+  <span class="inventory-count" id="inventoryCount">تم العثور على 0 من 0</span>
+  <button id="inventoryReset" class="danger" type="button">إعادة تعيين علامات الجرد</button>
+ </div>
+ <div class="inventory-list" id="inventoryList">
+  <div class="inventory-empty">لا توجد أجهزة متاحة للجرد.</div>
+ </div>
+ <p class="note">اضغط على الجهاز عند العثور عليه فعليًا؛ سيتحول إلى اللون الأحمر. اضغط عليه مرة أخرى لإلغاء العلامة.</p>
 </section>
 <section class="panel">
 <div class="table-wrap" id="tableWrap">
@@ -74,6 +108,7 @@ let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){item
 const $=id=>document.getElementById(id);
 const today=()=>new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
 function dateValue(v){if(!v)return '';let m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return `${m[3]}/${m[2]}/${m[1]}`;m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[1]}/${m[2]}/${m[3]}`:String(v)}
+function dateInputValue(v){if(!v)return '';const m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return `${m[3]}-${m[2]}-${m[1]}`;const iso=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return iso?String(v):''}
 function dateKey(v){const m=String(v||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return Number(m[3]+m[2]+m[1]);const old=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return old?Number(old[1]+old[2]+old[3]):0}
 function normalizeDuplicateValue(v){return String(v??'').trim().toLocaleLowerCase('ar');}
 function hasDuplicateDeviceSerial(index){
@@ -84,27 +119,93 @@ function hasDuplicateDeviceSerial(index){
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 function field(value,placeholder,type='text',cls=''){return `<input class="${cls}" type="${type}" value="${esc(value??'')}" placeholder="${placeholder}" data-field>`}
+function dateField(value){
+ const iso=dateInputValue(value);
+ const shown=dateValue(value);
+ return `<div class="date-wrap"><input class="date-field" type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" value="${esc(shown)}" data-field aria-label="التاريخ"><input class="date-picker-overlay" type="date" lang="en-GB" value="${esc(iso)}" data-picker aria-label="اختيار التاريخ"></div>`;
+}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isSoldDateKey(x){return dateKey(x.status==='مباع'?x.sellDate:x.buyDate)}
+function statusGroup(status){return status==='مباع'?'مباع':(status==='للسوق'||status==='للمحل الجديد')?'للمحل الجديد':status==='صيانة'?'صيانة':'متاح'}
+function renderInventory(){
+ const available=items.map((x,i)=>({...x,_i:i})).filter(x=>statusGroup(x.status)==='متاح');
+ const found=available.filter(x=>x.inventoryFound).length;
+ $('inventoryCount').textContent=`تم العثور على ${found} من ${available.length}`;
+ $('inventoryList').innerHTML=available.length?available.map(x=>`
+  <button type="button" class="inventory-item ${x.inventoryFound?'found':''}" data-inventory-index="${x._i}" aria-pressed="${x.inventoryFound?'true':'false'}">
+   <span class="inv-name">${esc(x.device||'بدون اسم')}</span>
+   <span class="inv-meta">
+    <span>السيريال: ${esc(x.serial||'—')}</span>
+    <span>المساحة: ${esc(x.storage||'—')}</span>
+    <span>الرام: ${esc(x.ram||'—')}</span>
+    <span>شراء: ${esc(x.buy||'—')}</span>
+    <span>المسئول: ${esc(x.responsible||'—')}</span>
+   </span>
+  </button>`).join(''):'<div class="inventory-empty">لا توجد أجهزة متاحة للجرد.</div>';
+}
 function render(){
  const q=$('search').value.trim().toLowerCase();
- const shown=items.map((x,i)=>({...x,_i:i})).filter(x=>!q||[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q)));
- shown.sort((a,b)=>(a.status==='مباع')-(b.status==='مباع') || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
- let soldDividerAdded=false,availableNumber=0,soldNumber=0;
+ const all=items.map((x,i)=>({...x,_i:i}));
+ const found=q?all.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):[];
+ const order={متاح:0,'للمحل الجديد':1,صيانة:2,مباع:3};
+ // الترتيب الأساسي الكامل قبل تطبيق البحث، وهو نفس ترتيب الجدول عند إفراغ خانة البحث.
+ const baseOrder=[...all].sort((a,b)=>(order[statusGroup(a.status)]-order[statusGroup(b.status)]) || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
+ const shown=q?baseOrder.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):baseOrder;
+ let lastGroup='',groupNumber=0;
  $('rows').innerHTML=shown.map(x=>{
-  const isSold=x.status==='مباع',displayNumber=isSold?++soldNumber:++availableNumber;
+  const group=statusGroup(x.status);
   let divider='';
-  if(isSold&&!soldDividerAdded){divider='<tr class="section-divider"><td colspan="14">الأجهزة المباعة</td></tr>';soldDividerAdded=true;}
+  if(group!==lastGroup){
+   groupNumber=0;
+   if(group==='مباع')divider='<tr class="section-divider"><td colspan="14">الأجهزة المباعة</td></tr>';
+   if(group==='صيانة')divider='<tr class="section-divider"><td colspan="14">أجهزة الصيانة</td></tr>';
+   if(group==='للمحل الجديد')divider='<tr class="section-divider"><td colspan="14">مباع للمحل الجديد</td></tr>';
+   lastGroup=group;
+  }
+  const displayNumber=++groupNumber;
   return divider+`<tr data-index="${x._i}">
  <td>${displayNumber}</td><td>${field(x.device,'')}</td><td>${field(x.serial,'')}</td><td>${field(x.storage,'','text')}</td><td>${field(x.ram,'','number')}</td>
- <td>${field(x.buy,'شراء','number')}</td><td>${field(dateValue(x.buyDate),'يوم/شهر/سنة','text','small date-field')}</td><td>${field(x.sell,'','number')}</td><td>${field(dateValue(x.sellDate),'يوم/شهر/سنة','text','small date-field')}</td>
+ <td>${field(x.buy,'شراء','number')}</td><td>${dateField(x.buyDate)}</td><td>${field(x.sell,'','number')}</td><td>${dateField(x.sellDate)}</td>
  <td>${field(x.notes,'ملاحظات')}</td><td>${field(x.responsible,'')}</td>
- <td><select data-status><option ${x.status!=='مباع'?'selected':''}>متاح</option><option ${x.status==='مباع'?'selected':''}>مباع</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
+ <td><select data-status><option ${group==='متاح'?'selected':''}>متاح</option><option ${group==='مباع'?'selected':''}>مباع</option><option value="للمحل الجديد" ${group==='للمحل الجديد'?'selected':''}>للمحل الجديد</option><option value="صيانة" ${group==='صيانة'?'selected':''}>صيانة</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
  <td><button class="danger delete">حذف</button></td></tr>`;
  }).join('');
  $('empty').style.display=shown.length?'none':'block';
+ const info=$('searchStatus');
+ if(!q)info.textContent='';
+ else if(!found.length)info.textContent='لم يتم العثور على الجهاز.';
+ else info.textContent=found.map(x=>{
+  const group=statusGroup(x.status);
+  const sameGroup=baseOrder.filter(y=>statusGroup(y.status)===group);
+  const row=sameGroup.findIndex(y=>y._i===x._i)+1;
+  const overall=baseOrder.findIndex(y=>y._i===x._i)+1;
+  const groupName=group==='متاح'?'الأجهزة المتاحة':group==='مباع'?'الأجهزة المباعة':group==='صيانة'?'أجهزة الصيانة':'مباع للمحل الجديد';
+  return `الجهاز ${x.device||x.serial||''} مكانه الأصلي: مجموعة «${groupName}» — الصف رقم ${row} داخل المجموعة (الترتيب العام رقم ${overall}) — الحالة: ${group}`;
+ }).join(' | ');
+ renderInventory();
 }
 $('add').onclick=()=>{items.push({device:'',serial:'',storage:'',ram:'',buy:'',buyDate:'',sell:'',sellDate:'',notes:'',responsible:'',status:'متاح'});save();render();$('rows').lastElementChild?.scrollIntoView({block:'nearest'});};
+$('inventoryToggle').onclick=()=>{
+ const panel=$('inventoryPanel');
+ const open=panel.classList.toggle('active');
+ $('inventoryToggle').textContent=open?'إغلاق وضع الجرد':'وضع الجرد';
+ if(open){renderInventory();panel.scrollIntoView({behavior:'smooth',block:'start'});}
+};
+$('inventoryList').addEventListener('click',e=>{
+ const button=e.target.closest('[data-inventory-index]');
+ if(!button)return;
+ const i=Number(button.dataset.inventoryIndex);
+ if(!items[i]||statusGroup(items[i].status)!=='متاح')return;
+ items[i].inventoryFound=!items[i].inventoryFound;
+ save();
+ renderInventory();
+});
+$('inventoryReset').onclick=()=>{
+ if(!confirm('هل تريد إلغاء جميع علامات الأجهزة التي تم العثور عليها؟'))return;
+ items.forEach(x=>{x.inventoryFound=false;});
+ save();
+ renderInventory();
+};
 $('search').oninput=render;
 $('rows').addEventListener('focusin',e=>{
  const tr=e.target.closest('tr');if(!tr||!tr.dataset.index||!e.target.matches('[data-field]'))return;
@@ -112,8 +213,19 @@ $('rows').addEventListener('focusin',e=>{
  e.target.dataset.previousValue=String(items[i][names[cells.indexOf(e.target)]]??'');
 });
 $('rows').addEventListener('change',e=>{
+ if(e.target.matches('[data-picker]')){
+  const wrap=e.target.closest('.date-wrap');
+  const textInput=wrap?.querySelector('[data-field]');
+  if(textInput){
+   const m=String(e.target.value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+   textInput.value=m?`${m[3]}/${m[2]}/${m[1]}`:'';
+   textInput.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  return;
+ }
+
  const tr=e.target.closest('tr');if(!tr||!tr.dataset.index)return;const i=Number(tr.dataset.index),x=items[i];
- if(e.target.matches('[data-status]')){x.status=e.target.value;if(x.status==='مباع'){x.sellDate=today();const moved=items.splice(i,1)[0];items.push(moved)}else{x.sellDate=''}}
+ if(e.target.matches('[data-status]')){const oldStatus=x.status;x.status=e.target.value;if(x.status!==oldStatus){x.sellDate=today();const moved=items.splice(i,1)[0];items.push(moved)}}
  else if(e.target.matches('[data-field]')){
   const cells=[...tr.querySelectorAll('[data-field]')],names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes','responsible'],idx=cells.indexOf(e.target),fieldName=names[idx];
   x[fieldName]=e.target.value;
@@ -124,7 +236,7 @@ $('rows').addEventListener('change',e=>{
    const duplicateIndex=items.findIndex((item,j)=>j!==i&&normalizeDuplicateValue(item.device)===normalizeDuplicateValue(x.device)&&normalizeDuplicateValue(item.serial)===normalizeDuplicateValue(x.serial));
    const duplicateRow=document.querySelector(`#rows tr[data-index="${duplicateIndex}"]`);
    const rowNumber=duplicateRow?.cells[0]?.textContent?.trim()||String(duplicateIndex+1);
-   const duplicateStatus=items[duplicateIndex]?.status==='مباع'?'مباع':'متاح';
+   const duplicateStatus=items[duplicateIndex]?.status||'متاح';
    x[fieldName]=previous;e.target.value=previous;
    alert(`تم منع تكرار الجهاز. الجهاز موجود بالفعل في الصف رقم ${rowNumber} وحالته: ${duplicateStatus}.`);
   }
@@ -156,7 +268,7 @@ $('saveImage').onclick=async()=>{
   const hiddenForCapture=[...$('rows').querySelectorAll('tr')].map(row=>({
    row,display:row.style.display,
    hide:row.classList.contains('section-divider') ||
-    (row.dataset.index!==undefined && items[Number(row.dataset.index)]?.status==='مباع')
+    (row.dataset.index!==undefined && statusGroup(items[Number(row.dataset.index)]?.status)!=='متاح')
   }));
   hiddenForCapture.forEach(item=>{if(item.hide)item.row.style.display='none'});
   // Capture only the device table, through the responsible-person column.
