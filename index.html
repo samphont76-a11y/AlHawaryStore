@@ -349,12 +349,14 @@ $('saveImage').onclick=async()=>{
  const originalStore=currentStore,originalItems=items;
  const stamp=new Intl.DateTimeFormat('ar-EG',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
  const jobs=[
-  {store:'old',name:'الأجهزة المتاحة - المحل القديم',test:g=>g==='متاح'},
-  {store:'new',name:'الأجهزة المتاحة - المحل الجديد',test:g=>g==='متاح'},
-  {store:'new',name:'الأجهزة المباعة للمحل القديم',test:g=>g==='مباع للمحل القديم'},
-  {store:'old',name:'الأجهزة المباعة للمحل الجديد',test:g=>g==='مباع للمحل الجديد'},
-  {store:'old',name:'الأجهزة المباعة والصيانة - المحل القديم',test:g=>g==='مباع'||g==='صيانة'},
-  {store:'new',name:'الأجهزة المباعة والصيانة - المحل الجديد',test:g=>g==='مباع'||g==='صيانة'}
+  {store:'old',name:'متاح في المحل القديم',test:g=>g==='متاح'},
+  {store:'new',name:'متاح في المحل الجديد',test:g=>g==='متاح'},
+  {store:'new',name:'مباع للمحل القديم',test:g=>g==='مباع للمحل القديم'},
+  {store:'old',name:'مباع للمحل الجديد',test:g=>g==='مباع للمحل الجديد'},
+  {store:'old',name:'أجهزة الصيانة في المحل القديم',test:g=>g==='صيانة'},
+  {store:'new',name:'أجهزة الصيانة في المحل الجديد',test:g=>g==='صيانة'},
+  {store:'old',name:'الأجهزة المباعة في المحل القديم',test:g=>g==='مباع'},
+  {store:'new',name:'الأجهزة المباعة في المحل الجديد',test:g=>g==='مباع'}
  ];
  const captureOne=async job=>{
   currentStore=job.store;
