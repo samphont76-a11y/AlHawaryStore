@@ -9,6 +9,28 @@
 <style>
 :root{--navy:#172554;--blue:#2563eb;--bg:#f3f6fb;--line:#dbe3ef}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:#172033}
+body[data-store="new"]{--navy:#064e3b;--blue:#059669;--bg:#effaf5;--line:#cce9dc}
+body[data-store="new"] header{background:linear-gradient(120deg,#064e3b,#059669)}
+body[data-store="new"] th{background:#d1fae5;color:#065f46}
+body[data-store="new"] .section-divider td{background:#d1fae5;color:#065f46;border-top-color:#34d399}
+body[data-store="new"] .inventory-count{color:#047857}
+body[data-store="new"] button.secondary{background:#d1fae5;color:#065f46}
+body[data-store="new"] .capture-date{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}
+
+/* ألوان خطوط الخانات تظهر بوضوح في الشاشة والصورة المحفوظة */
+body[data-store="old"] table th,
+body[data-store="old"] table td{border-color:#93c5fd!important}
+body[data-store="old"] table td input,
+body[data-store="old"] table td select{border:1.5px solid #60a5fa!important}
+body[data-store="old"] table td input:focus,
+body[data-store="old"] table td select:focus{outline:2px solid #2563eb!important;outline-offset:0}
+
+body[data-store="new"] table th,
+body[data-store="new"] table td{border-color:#86cdb0!important}
+body[data-store="new"] table td input,
+body[data-store="new"] table td select{border:1.5px solid #34a879!important}
+body[data-store="new"] table td input:focus,
+body[data-store="new"] table td select:focus{outline:2px solid #047857!important;outline-offset:0}
 header{background:linear-gradient(120deg,#172554,#1e40af);color:white;padding:22px 16px}
 header h1{margin:0;font-size:25px}header p{margin:7px 0 0;color:#dbeafe;font-size:13px}
 main{max-width:1200px;margin:18px auto;padding:0 12px}
@@ -63,11 +85,18 @@ body.capture-mode td input,body.capture-mode td select{height:44px!important;min
 body.capture-mode td input.date-field{height:44px!important;min-height:44px!important;line-height:24px!important;padding:7px 4px!important;font-size:13px!important}
 </style>
 </head>
-<body>
+<body data-store="old">
 <header><h1>الهوارى ستور</h1><p>ادارة الاجهزة — 01016850193</p></header>
 <main>
 <section class="panel">
  <div class="toolbar">
+  <label class="secondary" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px">
+   المحل
+   <select id="storeSelect" aria-label="اختيار المحل" style="border:0;background:transparent;color:#1e3a8a;font-weight:bold;padding:6px">
+    <option value="old">المحل القديم</option>
+    <option value="new">المحل الجديد</option>
+   </select>
+  </label>
   <input id="search" placeholder="ابحث بالجهاز أو السيريال..." aria-label="بحث">
   <button id="add">＋ إضافة جهاز</button>
   <button id="inventoryToggle" class="secondary">وضع الجرد</button>
@@ -103,8 +132,18 @@ body.capture-mode td input.date-field{height:44px!important;min-height:44px!impo
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
-const KEY='alhawary_store_items_v1';
-let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+// بيانات كل محل محفوظة بمفتاح مستقل. بيانات النسخة السابقة تظل كما هي للمحل القديم.
+const OLD_KEY='alhawary_store_items_v1';
+const STORE_KEYS={old:OLD_KEY,new:'alhawary_store_items_new_v1'};
+let currentStore=localStorage.getItem('alhawary_current_store')||'old';
+if(!STORE_KEYS[currentStore])currentStore='old';
+function readStore(store){
+ try{
+  const data=JSON.parse(localStorage.getItem(STORE_KEYS[store])||'[]');
+  return Array.isArray(data)?data:[];
+ }catch(e){return []}
+}
+let items=readStore(currentStore);
 const $=id=>document.getElementById(id);
 const today=()=>new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
 function dateValue(v){if(!v)return '';let m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return `${m[3]}/${m[2]}/${m[1]}`;m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[1]}/${m[2]}/${m[3]}`:String(v)}
@@ -117,7 +156,23 @@ function hasDuplicateDeviceSerial(index){
  if(!device||!serial)return false;
  return items.some((item,i)=>i!==index&&normalizeDuplicateValue(item.device)===device&&normalizeDuplicateValue(item.serial)===serial);
 }
-function save(){localStorage.setItem(KEY,JSON.stringify(items))}
+function save(){localStorage.setItem(STORE_KEYS[currentStore],JSON.stringify(items))}
+function switchStore(store){
+ if(!STORE_KEYS[store]||store===currentStore)return;
+ save();
+ currentStore=store;
+ document.body.dataset.store=currentStore;
+ localStorage.setItem('alhawary_current_store',currentStore);
+ items=readStore(currentStore);
+ $('storeSelect').value=currentStore;
+ $('search').value='';
+ $('searchStatus').textContent='';
+ $('imageStatus').textContent='';
+ $('inventoryPanel').classList.remove('active');
+ $('inventoryToggle').textContent='وضع الجرد';
+ render();
+ window.scrollTo({top:0,behavior:'smooth'});
+}
 function field(value,placeholder,type='text',cls=''){return `<input class="${cls}" type="${type}" value="${esc(value??'')}" placeholder="${placeholder}" data-field>`}
 function dateField(value){
  const iso=dateInputValue(value);
@@ -126,7 +181,7 @@ function dateField(value){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isSoldDateKey(x){return dateKey(x.status==='مباع'?x.sellDate:x.buyDate)}
-function statusGroup(status){return status==='مباع'?'مباع':(status==='للسوق'||status==='للمحل الجديد')?'للمحل الجديد':status==='صيانة'?'صيانة':'متاح'}
+function statusGroup(status){if(status==='مباع')return 'مباع';if(status==='مباع للمحل القديم')return 'مباع للمحل القديم';if(status==='مباع للمحل الجديد'||status==='للسوق'||status==='للمحل الجديد')return 'مباع للمحل الجديد';if(status==='صيانة')return 'صيانة';return 'متاح'}
 function renderInventory(){
  const available=items.map((x,i)=>({...x,_i:i})).filter(x=>statusGroup(x.status)==='متاح');
  const found=available.filter(x=>x.inventoryFound).length;
@@ -147,7 +202,7 @@ function render(){
  const q=$('search').value.trim().toLowerCase();
  const all=items.map((x,i)=>({...x,_i:i}));
  const found=q?all.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):[];
- const order={متاح:0,'للمحل الجديد':1,صيانة:2,مباع:3};
+ const order={متاح:0,'مباع للمحل القديم':1,'مباع للمحل الجديد':2,صيانة:3,مباع:4};
  // الترتيب الأساسي الكامل قبل تطبيق البحث، وهو نفس ترتيب الجدول عند إفراغ خانة البحث.
  const baseOrder=[...all].sort((a,b)=>(order[statusGroup(a.status)]-order[statusGroup(b.status)]) || (isSoldDateKey(b)-isSoldDateKey(a)) || a._i-b._i);
  const shown=q?baseOrder.filter(x=>[x.device,x.serial].some(v=>String(v||'').toLowerCase().includes(q))):baseOrder;
@@ -159,7 +214,8 @@ function render(){
    groupNumber=0;
    if(group==='مباع')divider='<tr class="section-divider"><td colspan="14">الأجهزة المباعة</td></tr>';
    if(group==='صيانة')divider='<tr class="section-divider"><td colspan="14">أجهزة الصيانة</td></tr>';
-   if(group==='للمحل الجديد')divider='<tr class="section-divider"><td colspan="14">مباع للمحل الجديد</td></tr>';
+   if(group==='مباع للمحل الجديد')divider='<tr class="section-divider"><td colspan="14">مباع للمحل الجديد</td></tr>';
+   if(group==='مباع للمحل القديم')divider='<tr class="section-divider"><td colspan="14">مباع للمحل القديم</td></tr>';
    lastGroup=group;
   }
   const displayNumber=++groupNumber;
@@ -167,7 +223,7 @@ function render(){
  <td>${displayNumber}</td><td>${field(x.device,'')}</td><td>${field(x.serial,'')}</td><td>${field(x.storage,'','text')}</td><td>${field(x.ram,'','number')}</td>
  <td>${field(x.buy,'شراء','number')}</td><td>${dateField(x.buyDate)}</td><td>${field(x.sell,'','number')}</td><td>${dateField(x.sellDate)}</td>
  <td>${field(x.notes,'ملاحظات')}</td><td>${field(x.responsible,'')}</td>
- <td><select data-status><option ${group==='متاح'?'selected':''}>متاح</option><option ${group==='مباع'?'selected':''}>مباع</option><option value="للمحل الجديد" ${group==='للمحل الجديد'?'selected':''}>للمحل الجديد</option><option value="صيانة" ${group==='صيانة'?'selected':''}>صيانة</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
+ <td><select data-status><option ${group==='متاح'?'selected':''}>متاح</option><option ${group==='مباع'?'selected':''}>مباع</option><option value="${currentStore==='new'?'مباع للمحل القديم':'مباع للمحل الجديد'}" ${group===(currentStore==='new'?'مباع للمحل القديم':'مباع للمحل الجديد')?'selected':''}>${currentStore==='new'?'مباع للمحل القديم':'مباع للمحل الجديد'}</option><option value="صيانة" ${group==='صيانة'?'selected':''}>صيانة</option></select></td><td class="profit">${(Number(x.sell)||0)-(Number(x.buy)||0)}</td>
  <td><button class="danger delete">حذف</button></td></tr>`;
  }).join('');
  $('empty').style.display=shown.length?'none':'block';
@@ -179,11 +235,19 @@ function render(){
   const sameGroup=baseOrder.filter(y=>statusGroup(y.status)===group);
   const row=sameGroup.findIndex(y=>y._i===x._i)+1;
   const overall=baseOrder.findIndex(y=>y._i===x._i)+1;
-  const groupName=group==='متاح'?'الأجهزة المتاحة':group==='مباع'?'الأجهزة المباعة':group==='صيانة'?'أجهزة الصيانة':'مباع للمحل الجديد';
+  const groupName=group==='متاح'?'الأجهزة المتاحة':group==='مباع'?'الأجهزة المباعة':group==='صيانة'?'أجهزة الصيانة':group;
   return `الجهاز ${x.device||x.serial||''} مكانه الأصلي: مجموعة «${groupName}» — الصف رقم ${row} داخل المجموعة (الترتيب العام رقم ${overall}) — الحالة: ${group}`;
  }).join(' | ');
  renderInventory();
 }
+$('storeSelect').value=currentStore;
+document.body.dataset.store=currentStore;
+$('storeSelect').addEventListener('change',e=>{
+ const next=e.target.value;
+ const name=next==='old'?'المحل القديم':'المحل الجديد';
+ if(confirm(`هل تريد الانتقال إلى ${name}؟ ستظهر بيانات هذا المحل فقط.`))switchStore(next);
+ else e.target.value=currentStore;
+});
 $('add').onclick=()=>{items.push({device:'',serial:'',storage:'',ram:'',buy:'',buyDate:'',sell:'',sellDate:'',notes:'',responsible:'',status:'متاح'});save();render();$('rows').lastElementChild?.scrollIntoView({block:'nearest'});};
 $('inventoryToggle').onclick=()=>{
  const panel=$('inventoryPanel');
@@ -225,7 +289,32 @@ $('rows').addEventListener('change',e=>{
  }
 
  const tr=e.target.closest('tr');if(!tr||!tr.dataset.index)return;const i=Number(tr.dataset.index),x=items[i];
- if(e.target.matches('[data-status]')){const oldStatus=x.status;x.status=e.target.value;if(x.status!==oldStatus){x.sellDate=today();const moved=items.splice(i,1)[0];items.push(moved)}}
+ if(e.target.matches('[data-status]')){
+  const nextStatus=e.target.value,oldStatus=x.status;
+  if(nextStatus!==oldStatus){
+   if(nextStatus==='مباع للمحل القديم'||nextStatus==='مباع للمحل الجديد'){
+    const destination=nextStatus==='مباع للمحل القديم'?'old':'new';
+    const destinationName=destination==='old'?'المحل القديم':'المحل الجديد';
+    const targetItems=readStore(destination);
+    const duplicate=targetItems.findIndex(item=>normalizeDuplicateValue(item.device)===normalizeDuplicateValue(x.device)&&normalizeDuplicateValue(item.serial)===normalizeDuplicateValue(x.serial)&&x.device&&x.serial);
+    if(duplicate!==-1){
+     alert(`لم يتم النقل: الجهاز موجود بالفعل في ${destinationName} بالصف رقم ${duplicate+1}.`);
+     render();
+     return;
+    }
+    const transferred={...x,status:'متاح',sellDate:'',inventoryFound:false};
+    targetItems.push(transferred);
+    localStorage.setItem(STORE_KEYS[destination],JSON.stringify(targetItems));
+    x.status=nextStatus;
+    x.sellDate=today();
+    alert(`تم تسجيل الجهاز في قسم «${nextStatus}» هنا، وإضافته إلى الأجهزة المتاحة في ${destinationName}.`);
+   }else{
+    x.status=nextStatus;
+    if(nextStatus==='مباع')x.sellDate=today();
+    const moved=items.splice(i,1)[0];items.push(moved);
+   }
+  }
+ }
  else if(e.target.matches('[data-field]')){
   const cells=[...tr.querySelectorAll('[data-field]')],names=['device','serial','storage','ram','buy','buyDate','sell','sellDate','notes','responsible'],idx=cells.indexOf(e.target),fieldName=names[idx];
   x[fieldName]=e.target.value;
@@ -257,60 +346,81 @@ $('saveImage').onclick=async()=>{
  const btn=$('saveImage'),msg=$('imageStatus');
  if(!window.html2canvas){msg.textContent='افتح الإنترنت ثم أعد المحاولة.';return}
  btn.disabled=true;
- document.body.classList.add('capture-mode');
+ const originalStore=currentStore,originalItems=items;
  const stamp=new Intl.DateTimeFormat('ar-EG',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
- $('lastImageDate').textContent='تاريخ الصورة: '+stamp;
- const targets=[document.documentElement,document.body,document.querySelector('main'),$('tableWrap'),$('devicesTable')];
- const saved=targets.map(el=>el?{el,style:el.getAttribute('style'),className:el.className}:null);
- try{
-  const table=$('devicesTable'),wrap=$('tableWrap'),main=document.querySelector('main');
-  // Hide sold-device rows and the sold-section divider only while capturing the image.
-  const hiddenForCapture=[...$('rows').querySelectorAll('tr')].map(row=>({
-   row,display:row.style.display,
-   hide:row.classList.contains('section-divider') ||
-    (row.dataset.index!==undefined && statusGroup(items[Number(row.dataset.index)]?.status)!=='متاح')
-  }));
-  hiddenForCapture.forEach(item=>{if(item.hide)item.row.style.display='none'});
-  // Capture only the device table, through the responsible-person column.
+ const jobs=[
+  {store:'old',name:'الأجهزة المتاحة - المحل القديم',test:g=>g==='متاح'},
+  {store:'new',name:'الأجهزة المتاحة - المحل الجديد',test:g=>g==='متاح'},
+  {store:'new',name:'الأجهزة المباعة للمحل القديم',test:g=>g==='مباع للمحل القديم'},
+  {store:'old',name:'الأجهزة المباعة للمحل الجديد',test:g=>g==='مباع للمحل الجديد'},
+  {store:'old',name:'الأجهزة المباعة والصيانة - المحل القديم',test:g=>g==='مباع'||g==='صيانة'},
+  {store:'new',name:'الأجهزة المباعة والصيانة - المحل الجديد',test:g=>g==='مباع'||g==='صيانة'}
+ ];
+ const captureOne=async job=>{
+  currentStore=job.store;
+  document.body.dataset.store=currentStore;
+  items=readStore(currentStore);
+  render();
+  document.body.classList.add('capture-mode');
+  $('lastImageDate').textContent='تاريخ الصورة: '+stamp;
+  const table=$('devicesTable'),wrap=$('tableWrap');
+  const rows=[...$('rows').querySelectorAll('tr')];
+  const rowStates=rows.map(row=>({row,display:row.style.display}));
+  rows.forEach(row=>{
+   if(row.classList.contains('section-divider')){
+    const next=row.nextElementSibling;
+    const group=next&&next.dataset.index!==undefined?statusGroup(items[Number(next.dataset.index)]?.status):'';
+    row.style.display=job.test(group)?'':'none';
+   }else if(row.dataset.index!==undefined){
+    row.style.display=job.test(statusGroup(items[Number(row.dataset.index)]?.status))?'':'none';
+   }
+  });
   const hiddenColumns=[...table.querySelectorAll('tr')].flatMap(row=>
    [...row.children].slice(11).map(cell=>({cell,display:cell.style.display}))
   );
   hiddenColumns.forEach(item=>item.cell.style.display='none');
-  table.style.minWidth='0';
-  table.style.width='max-content';
-  table.style.maxWidth='none';
-  wrap.style.width='max-content';
-  wrap.style.maxWidth='none';
-  wrap.style.overflow='visible';
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const captureWidth=Math.ceil(table.getBoundingClientRect().width);
-  const captureHeight=Math.ceil(table.getBoundingClientRect().height);
-  const canvas=await html2canvas(table,{
-   scale:2,backgroundColor:'#ffffff',
-   useCORS:true,logging:false,scrollX:0,scrollY:0,
-   width:captureWidth,height:captureHeight,
-   windowWidth:captureWidth,windowHeight:captureHeight
-  });
-  const link=document.createElement('a');
-  link.download='الهوارى-ستور-'+new Date().toISOString().slice(0,10)+'.jpg';
-  link.href=canvas.toDataURL('image/jpeg',0.96);
-  link.click();
-  msg.textContent='تم حفظ صورة شاشة البرنامج.';
- }catch(err){
-  console.error(err);msg.textContent='تعذر التقاط الشاشة. تأكد من اتصال الإنترنت ثم أعد المحاولة.';
- }finally{
-  if(typeof hiddenColumns!=='undefined'){
-   hiddenColumns.forEach(item=>{item.cell.style.display=item.display});
+  const old={tableStyle:table.getAttribute('style'),wrapStyle:wrap.getAttribute('style')};
+  table.style.minWidth='0';table.style.width='max-content';table.style.maxWidth='none';
+  wrap.style.width='max-content';wrap.style.maxWidth='none';wrap.style.overflow='visible';
+  try{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const width=Math.ceil(table.getBoundingClientRect().width);
+   const height=Math.ceil(table.getBoundingClientRect().height);
+   const canvas=await html2canvas(table,{
+    scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,scrollX:0,scrollY:0,
+    width,height,windowWidth:width,windowHeight:height
+   });
+   const link=document.createElement('a');
+   link.download='الهوارى-ستور-'+job.name.replace(/\s+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.jpg';
+   link.href=canvas.toDataURL('image/jpeg',0.96);
+   document.body.appendChild(link);link.click();link.remove();
+  }finally{
+   hiddenColumns.forEach(item=>item.cell.style.display=item.display);
+   rowStates.forEach(item=>item.row.style.display=item.display);
+   if(old.tableStyle===null)table.removeAttribute('style');else table.setAttribute('style',old.tableStyle);
+   if(old.wrapStyle===null)wrap.removeAttribute('style');else wrap.setAttribute('style',old.wrapStyle);
+   document.body.classList.remove('capture-mode');
   }
-  hiddenForCapture.forEach(item=>{item.row.style.display=item.display});
-  saved.forEach(item=>{
-   if(!item)return;
-   if(item.style===null)item.el.removeAttribute('style');else item.el.setAttribute('style',item.style);
-  });
-  document.body.classList.remove('capture-mode');
+ };
+ try{
+  for(let i=0;i<jobs.length;i++){
+   msg.textContent=`جارٍ تجهيز الصورة ${i+1} من ${jobs.length}: ${jobs[i].name}`;
+   await captureOne(jobs[i]);
+   await new Promise(resolve=>setTimeout(resolve,500));
+  }
+  msg.textContent='تم تجهيز وحفظ الصور الستة. إذا ظهر طلب السماح بتنزيل ملفات متعددة اختر سماح.';
+ }catch(err){
+  console.error(err);
+  msg.textContent='تعذر إكمال الصور. تأكد من اتصال الإنترنت وحاول مرة أخرى.';
+ }finally{
+  currentStore=originalStore;
+  items=originalItems;
+  document.body.dataset.store=currentStore;
+  $('storeSelect').value=currentStore;
+  render();
   btn.disabled=false;
  }
-}
+};
 render();
 </script>
 </body></html>
