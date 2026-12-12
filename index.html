@@ -392,9 +392,27 @@ $('saveImage').onclick=async()=>{
     scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,scrollX:0,scrollY:0,
     width,height,windowWidth:width,windowHeight:height
    });
+   // Add a clear, permanent title banner to the image itself (not only the filename).
+   const titleHeight=92;
+   const finalCanvas=document.createElement('canvas');
+   finalCanvas.width=canvas.width;
+   finalCanvas.height=canvas.height+titleHeight*2;
+   const ctx=finalCanvas.getContext('2d');
+   ctx.fillStyle='#ffffff';
+   ctx.fillRect(0,0,finalCanvas.width,finalCanvas.height);
+   ctx.fillStyle=job.store==='old'?'#173b72':'#176b4b';
+   ctx.fillRect(0,0,finalCanvas.width,titleHeight*2);
+   ctx.fillStyle='#ffffff';
+   ctx.textAlign='center';
+   ctx.textBaseline='middle';
+   ctx.font='bold 38px Arial, sans-serif';
+   ctx.fillText(job.name,finalCanvas.width/2,titleHeight*0.72);
+   ctx.font='24px Arial, sans-serif';
+   ctx.fillText('الهوارى ستور  •  '+stamp,finalCanvas.width/2,titleHeight*1.55);
+   ctx.drawImage(canvas,0,titleHeight*2);
    const link=document.createElement('a');
    link.download='الهوارى-ستور-'+job.name.replace(/\s+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.jpg';
-   link.href=canvas.toDataURL('image/jpeg',0.96);
+   link.href=finalCanvas.toDataURL('image/jpeg',0.96);
    document.body.appendChild(link);link.click();link.remove();
   }finally{
    hiddenColumns.forEach(item=>item.cell.style.display=item.display);
@@ -410,7 +428,7 @@ $('saveImage').onclick=async()=>{
    await captureOne(jobs[i]);
    await new Promise(resolve=>setTimeout(resolve,500));
   }
-  msg.textContent='تم تجهيز وحفظ الصور الستة. إذا ظهر طلب السماح بتنزيل ملفات متعددة اختر سماح.';
+  msg.textContent='تم تجهيز وحفظ الصور الثمانية بعناوين واضحة داخل كل صورة. إذا ظهر طلب السماح بتنزيل ملفات متعددة اختر سماح.';
  }catch(err){
   console.error(err);
   msg.textContent='تعذر إكمال الصور. تأكد من اتصال الإنترنت وحاول مرة أخرى.';
